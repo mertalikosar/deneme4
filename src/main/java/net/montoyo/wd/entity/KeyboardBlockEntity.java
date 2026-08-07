@@ -1,0 +1,75 @@
+package net.montoyo.wd.entity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientGamePacketListener;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.montoyo.wd.registry.WDRegistries;
+import net.montoyo.wd.utilities.data.BlockSide;
+import org.jetbrains.annotations.Nullable;
+
+public class KeyboardBlockEntity extends BlockEntity {
+    private BlockPos linkedPos = null;
+    private BlockSide linkedSide = null;
+
+    public KeyboardBlockEntity(BlockPos pos, BlockState state) {
+        super(WDRegistries.KEYBOARD_BLOCK_ENTITY, pos, state);
+    }
+
+    public void setLinked(BlockPos pos, BlockSide side) {
+        this.linkedPos = pos;
+        this.linkedSide = side;
+        setChanged();
+    }
+
+    public void clearLinked() {
+        this.linkedPos = null;
+        this.linkedSide = null;
+        setChanged();
+    }
+
+    public @Nullable BlockPos getLinkedPos() { return linkedPos; }
+    public @Nullable BlockSide getLinkedSide() { return linkedSide; }
+
+    // TODO(26.2 PORT, UNVERIFIED): same ValueOutput/ValueInput issue as ScreenBlockEntity - the
+    // (CompoundTag, HolderLookup.Provider) signature is no longer valid for save/loadAdditional
+    // in 26.2. Left as-is (with Optional unwrapping below) rather than guessing the new signature.
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.saveAdditional(tag, registries);
+        if (linkedPos != null) {
+            tag.putInt("lx", linkedPos.getX());
+            tag.putInt("ly", linkedPos.getY());
+            tag.putInt("lz", linkedPos.getZ());
+            tag.putInt("ls", linkedSide.id);
+        }
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
+        super.loadAdditional(tag, registries);
+        if (tag.contains("lx")) {
+            linkedPos = new BlockPos(tag.getInt("lx").orElse(0), tag.getInt("ly").orElse(0), tag.getInt("lz").orElse(0));
+            linkedSide = BlockSide.fromInt(tag.getInt("ls").orElse(0));
+        } else {
+            linkedPos = null;
+            linkedSide = null;
+        }
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        CompoundTag tag = super.getUpdateTag(registries);
+        saveAdditional(tag, registries);
+        return tag;
+    }
+
+    @Override
+    public Packet<ClientGamePacketListener> getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+}
